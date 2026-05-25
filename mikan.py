@@ -46,8 +46,8 @@ def main():
     parser = argparse.ArgumentParser(
         description="Batch download YouTube videos listed in a file using yt-dlp."
     )
-    parser.add_argument("input_file", type=Path, help="Text file with one YouTube URL per line")
-    parser.add_argument("output_dir", type=Path, help="Directory to save downloaded videos")
+    parser.add_argument("--input-file", type=Path, required=True, help="Text file with one YouTube URL per line")
+    parser.add_argument("--output-directory", type=Path, required=True, help="Directory to save downloaded videos")
     args = parser.parse_args()
 
     if not args.input_file.is_file():
@@ -55,7 +55,7 @@ def main():
         sys.exit(1)
 
     update_yt_dlp()
-    download_videos(args.input_file, args.output_dir)
+    download_videos(args.input_file, args.output_directory)
 
 
 if __name__ == "__main__":
