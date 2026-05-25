@@ -9,3 +9,5 @@ venv/
 *.mkv
 *.webm
 *.mp3
+sample_input.txt
+videos/

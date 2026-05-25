@@ -29,15 +29,15 @@ def download_videos(input_file: Path, output_dir: Path):
 
     for url in urls:
         print(f"\nDownloading: {url}")
-        result = subprocess.run(
-            [
-                sys.executable, "-m", "yt_dlp",
-                "--format", "bestvideo+bestaudio/best",
-                "--merge-output-format", "mkv",
-                "--output", output_template,
-                url,
-            ]
-        )
+        cmd = [
+            sys.executable, "-m", "yt_dlp",
+            "--format", "bestvideo+bestaudio/best",
+            "--merge-output-format", "mkv",
+            "--output", output_template,
+            url,
+        ]
+        print(f"Command: {' '.join(cmd)}")
+        result = subprocess.run(cmd)
         if result.returncode != 0:
             print(f"Error downloading {url}", file=sys.stderr)
 
