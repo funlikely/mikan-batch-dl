@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from time import sleep
 
 
 def update_yt_dlp():
@@ -81,6 +82,21 @@ def get_urls_from_bookmark_folder(folder_name):
     return urls
 
 
+def build_ytdlp_cmd(url, output_dir: Path, extra_args=None):
+    """Build the yt-dlp command for one URL. Shared by the CLI and the web app."""
+    output_template = str(output_dir / "%(uploader)s - %(title)s [%(id)s].%(ext)s")
+    return [
+        sys.executable, "-m", "yt_dlp",
+        "--format", "bestvideo+bestaudio/best",
+        "--cookies-from-browser", "firefox",
+        "--merge-output-format", "mkv",
+        "--remote-components", "ejs:github",
+        "--output", output_template,
+        *(extra_args or []),
+        url,
+    ]
+
+
 def download_videos(urls, output_dir: Path):
     if not urls:
         print("No URLs to download.")
@@ -88,21 +104,16 @@ def download_videos(urls, output_dir: Path):
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    output_template = str(output_dir / "%(uploader)s - %(title)s [%(id)s].%(ext)s")
-
     for url in urls:
         print(f"\nDownloading: {url}")
-        cmd = [
-            sys.executable, "-m", "yt_dlp",
-            "--format", "bestvideo+bestaudio/best",
-            "--merge-output-format", "mkv",
-            "--output", output_template,
-            url,
-        ]
+        cmd = build_ytdlp_cmd(url, output_dir)
         print(f"Command: {' '.join(cmd)}")
         result = subprocess.run(cmd)
         if result.returncode != 0:
             print(f"Error downloading {url}", file=sys.stderr)
+
+        print(f"Sleep for 5 seconds.")
+        sleep(5)
 
 
 def main():

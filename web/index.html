@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mikan batch downloader</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --text: #1d1d1f; --muted: #6b6b70; --border: #dcdad5;
+    --accent: #e8792b; --accent-text: #ffffff; --ok: #2f8f4e; --err: #c8382c; --warn: #b7860b;
+    --bar-bg: #ecebe7; --code-bg: #1e1e21; --code-text: #d8d8dc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161618; --panel: #1f1f22; --text: #ececee; --muted: #9a9aa0; --border: #34343a;
+      --accent: #f08a3e; --accent-text: #161618; --ok: #5cc27e; --err: #ff6b5e; --warn: #e0b13c;
+      --bar-bg: #2c2c31; --code-bg: #111113; --code-text: #cfcfd4;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  h1 span { color: var(--accent); }
+  h2 { font-size: 14px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-weight: 600; margin: 0 0 4px; }
+  .field { margin-bottom: 12px; }
+  .hint { color: var(--muted); font-size: 12px; font-weight: 400; }
+  input[type=text] { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+                     background: var(--bg); color: var(--text); font: 13px ui-monospace, Consolas, monospace; }
+  textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; resize: vertical;
+             background: var(--bg); color: var(--text); font: 12px/1.5 ui-monospace, Consolas, monospace; }
+  input[type=text]:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 10px; }
+  .tabs label { margin: 0; padding: 6px 14px; font-weight: 600; cursor: pointer; color: var(--muted); }
+  .tabs input { position: absolute; opacity: 0; pointer-events: none; }
+  .tabs label:has(input:checked) { background: var(--accent); color: var(--accent-text); }
+  .tabs label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+  details summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel);
+           color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.danger { color: var(--err); }
+  .spacer { flex: 1; }
+  #msg { color: var(--err); font-size: 13px; }
+  .summary { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; color: var(--muted); }
+  .summary b { color: var(--text); }
+  .bar { height: 8px; background: var(--bar-bg); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); transition: width .3s; }
+  .items { list-style: none; margin: 12px 0 0; padding: 0; max-height: 360px; overflow: auto; }
+  .items li { padding: 8px 0; border-top: 1px solid var(--border); }
+  .items .top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+  .items .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                font: 12px ui-monospace, Consolas, monospace; }
+  .items .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .items .err { color: var(--err); font-size: 12px; margin-top: 2px; word-break: break-word; }
+  .items .bar { margin-top: 6px; height: 5px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor;
+           text-transform: uppercase; white-space: nowrap; }
+  .s-pending, .s-skipped { color: var(--muted); }
+  .s-downloading { color: var(--accent); }
+  .s-done { color: var(--ok); }
+  .s-error { color: var(--err); }
+  .s-stopped { color: var(--warn); }
+  pre { background: var(--code-bg); color: var(--code-text); padding: 10px; border-radius: 6px; margin: 0;
+        max-height: 260px; overflow: auto; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+  .logs { max-height: 320px; overflow: auto; font: 12px/1.5 ui-monospace, Consolas, monospace; }
+  .logs div { padding: 2px 0; border-bottom: 1px dashed var(--border); word-break: break-word; }
+  .logs .ts { color: var(--muted); }
+  .logs .error { color: var(--err); }
+  .logs .warning { color: var(--warn); }
+  .logs .url { color: var(--muted); }
+  .empty { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>mikan</span> batch downloader</h1>
+
+  <section>
+    <h2>Settings</h2>
+    <div class="field">
+      <div class="tabs" role="radiogroup" aria-label="URL source">
+        <label><input type="radio" name="source" value="file" checked> Input file</label>
+        <label><input type="radio" name="source" value="list"> Paste URLs</label>
+      </div>
+      <div id="src-file">
+        <label for="input_file">Input file <span class="hint">— text file with one URL per line (lines starting with # are ignored)</span></label>
+        <input type="text" id="input_file" placeholder="/path/to/urls.txt" autocomplete="off">
+      </div>
+      <div id="src-list" hidden>
+        <label for="url_list">URLs <span class="hint">— one per line (lines starting with # are ignored) · <span id="urlCount">0 URLs</span></span></label>
+        <textarea id="url_list" rows="8" placeholder="https://www.youtube.com/watch?v=...&#10;https://www.youtube.com/watch?v=..." spellcheck="false"></textarea>
+      </div>
+    </div>
+    <div class="field">
+      <label for="output_directory">Output directory</label>
+      <input type="text" id="output_directory" placeholder="/path/to/videos" autocomplete="off">
+    </div>
+    <details id="options">
+      <summary>Options</summary>
+      <div class="field">
+        <label for="extra_args">Extra yt-dlp arguments <span class="hint">— added before the URL, e.g. <code>--limit-rate 5M --embed-subs</code></span></label>
+        <input type="text" id="extra_args" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="update_ytdlp"> Update yt-dlp before each run</label>
+      </div>
+    </details>
+    <div class="row">
+      <button class="primary" id="startBtn">Start downloads</button>
+      <button id="stopBtn">Stop</button>
+      <span id="msg"></span>
+      <span class="spacer"></span>
+      <button class="danger" id="clearBtn">Clear all logs &amp; settings</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Progress</h2>
+    <div class="summary" id="summary"><span class="empty">No run yet.</span></div>
+    <div class="bar"><div id="overallBar" style="width:0%"></div></div>
+    <ul class="items" id="items"></ul>
+  </section>
+
+  <section>
+    <details>
+      <summary>yt-dlp output (current run)</summary>
+      <pre id="output"></pre>
+    </details>
+  </section>
+
+  <section>
+    <div class="row" style="margin-bottom:8px">
+      <h2 style="margin:0">Log</h2>
+      <span class="spacer"></span>
+      <label class="check"><input type="checkbox" id="errorsOnly"> Errors &amp; warnings only</label>
+    </div>
+    <div class="logs" id="logs"><span class="empty">No log entries.</span></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fields = ["input_file", "url_list", "output_directory", "extra_args"];
+const sourceRadios = document.querySelectorAll('input[name=source]');
+function currentSource() { return document.querySelector('input[name=source]:checked').value; }
+function showSource() {
+  const src = currentSource();
+  $("src-file").hidden = src !== "file";
+  $("src-list").hidden = src !== "list";
+}
+function updateUrlCount() {
+  const n = $("url_list").value.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#")).length;
+  $("urlCount").textContent = n === 1 ? "1 URL" : `${n} URLs`;
+}
+sourceRadios.forEach(r => r.addEventListener("change", () => { showSource(); saveSoon(); }));
+$("url_list").addEventListener("input", updateUrlCount);
+let logs = [];
+let settingsLoaded = false;
+let saveTimer = null;
+
+function readForm() {
+  const s = {};
+  for (const f of fields) s[f] = $(f).value;
+  s.update_ytdlp = $("update_ytdlp").checked;
+  s.source = currentSource();
+  return s;
+}
+function fillForm(s) {
+  for (const f of fields) $(f).value = s[f] || "";
+  sourceRadios.forEach(r => { r.checked = r.value === (s.source || "file"); });
+  showSource();
+  updateUrlCount();
+  $("update_ytdlp").checked = !!s.update_ytdlp;
+  if (s.extra_args) $("options").open = true;
+}
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+function saveSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => api("/api/settings", readForm()).catch(() => {}), 400);
+}
+for (const f of fields) $(f).addEventListener("input", saveSoon);
+$("update_ytdlp").addEventListener("change", saveSoon);
+
+$("startBtn").onclick = async () => {
+  $("msg").textContent = "";
+  try { await api("/api/start", readForm()); poll(); }
+  catch (e) { $("msg").textContent = e.message; }
+};
+$("stopBtn").onclick = async () => {
+  try { await api("/api/stop", {}); } catch (e) { $("msg").textContent = e.message; }
+};
+$("clearBtn").onclick = async () => {
+  if (!confirm("Clear all logs and saved settings?")) return;
+  try {
+    await api("/api/clear", {});
+    logs = []; settingsLoaded = false; $("msg").textContent = "";
+    poll();
+  } catch (e) { $("msg").textContent = e.message; }
+};
+$("errorsOnly").onchange = renderLogs;
+
+function renderRun(run) {
+  $("startBtn").disabled = run.running;
+  $("stopBtn").disabled = !run.running || run.stopping;
+  $("clearBtn").disabled = run.running;
+  const items = run.items;
+  if (!items.length) {
+    $("summary").innerHTML = '<span class="empty">No run yet.</span>';
+    $("overallBar").style.width = "0%";
+    $("items").innerHTML = "";
+    $("output").textContent = "";
+    return;
+  }
+  const count = st => items.filter(i => i.status === st).length;
+  const done = count("done"), failed = count("error");
+  const finishedCount = items.filter(i => !["pending", "downloading"].includes(i.status)).length;
+  const cur = run.current != null ? items[run.current] : null;
+  const overall = (finishedCount + (cur && cur.status === "downloading" ? cur.percent / 100 : 0)) / items.length * 100;
+  const state = run.running ? (run.stopping ? "Stopping…" : "Running") : (run.finished ? "Finished" : "Idle");
+  $("summary").innerHTML =
+    `<span><b>${state}</b></span>` +
+    `<span><b>${finishedCount}</b> / ${items.length} processed</span>` +
+    `<span class="s-done"><b>${done}</b> done</span>` +
+    `<span class="s-error"><b>${failed}</b> failed</span>` +
+    (run.started ? `<span>started ${esc(run.started.replace("T", " "))}</span>` : "");
+  $("overallBar").style.width = overall.toFixed(1) + "%";
+
+  $("items").innerHTML = items.map(it => {
+    const meta = it.status === "downloading"
+      ? [it.percent.toFixed(1) + "%", it.size, it.speed, it.eta && "ETA " + it.eta].filter(Boolean).join(" · ")
+      : "";
+    return `<li>
+      <div class="top"><span class="badge s-${it.status}">${it.status}</span>
+        <span class="url" title="${esc(it.url)}">${esc(it.file || it.url)}</span>
+        <span class="meta">${esc(meta)}</span></div>
+      ${it.status === "downloading" ? `<div class="bar"><div style="width:${it.percent}%"></div></div>` : ""}
+      ${it.error ? `<div class="err">${esc(it.error)}</div>` : ""}
+    </li>`;
+  }).join("");
+
+  const out = $("output");
+  const atBottom = out.scrollTop + out.clientHeight >= out.scrollHeight - 4;
+  out.textContent = run.output.join("\n");
+  if (atBottom) out.scrollTop = out.scrollHeight;
+}
+
+function renderLogs() {
+  const box = $("logs");
+  const shown = $("errorsOnly").checked ? logs.filter(l => l.level !== "info") : logs;
+  if (!shown.length) { box.innerHTML = '<span class="empty">No log entries.</span>'; return; }
+  const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+  box.innerHTML = shown.map(l =>
+    `<div class="${l.level}"><span class="ts">${esc(l.ts.replace("T", " "))}</span> ` +
+    `[${l.level.toUpperCase()}] ${esc(l.msg)}${l.url ? ` <span class="url">${esc(l.url)}</span>` : ""}</div>`
+  ).join("");
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+async function poll() {
+  try {
+    const data = await api(`/api/status?log_since=${logs.length}`);
+    if (data.log_count < logs.length) logs = [];   // cleared elsewhere
+    logs = logs.concat(data.logs);
+    if (!settingsLoaded) { fillForm(data.settings); settingsLoaded = true; }
+    renderRun(data.run);
+    renderLogs();
+  } catch (e) {
+    $("summary").innerHTML = '<span class="s-error"><b>Server not reachable.</b></span>';
+  }
+}
+poll();
+setInterval(poll, 1000);
+</script>
+</body>
+</html>

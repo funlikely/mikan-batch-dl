@@ -11,3 +11,5 @@ venv/
 *.mp3
 sample_input.txt
 videos/
+mikan_web_state.json
+mikan_web_state.tmp
